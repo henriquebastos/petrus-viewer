@@ -1,0 +1,31 @@
+{
+  "compilerOptions": {
+    "target": "ES2022",
+    "module": "CommonJS",
+    "moduleResolution": "Node",
+    "lib": ["ES2022", "DOM"],
+    "types": ["node"],
+    "strict": true,
+    "esModuleInterop": true,
+    "resolveJsonModule": true,
+    "skipLibCheck": true,
+    "outDir": ".test-dist",
+    "rootDir": "."
+  },
+  "include": [
+    "src/file-system-access.d.ts",
+    "src/types.ts",
+    "src/utils/autoLayout.ts",
+    "src/utils/compactJson.ts",
+    "src/utils/computeEnabled.ts",
+    "src/utils/edgeRouting.ts",
+    "src/utils/fireTransition.ts",
+    "src/utils/namespace.ts",
+    "src/utils/netpath.ts",
+    "src/utils/temporalState.ts",
+    "src/utils/toReactFlow.ts",
+    "src/utils/refResolver.ts",
+    "tests/**/*.test.ts"
+  ],
+  "exclude": ["tests/ui/**"]
+}

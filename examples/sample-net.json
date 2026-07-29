@@ -1,0 +1,72 @@
+{
+  "fileVersion": "2",
+  "net": "order_system",
+  "arcs": [
+    {"source": "environment.delivery_event", "target": "fulfillment.sig_delivery"},
+    {"source": "fulfillment.confirm_delivery", "target": "fulfillment.delivered"},
+    {"source": "fulfillment.items_ready", "target": "fulfillment.ship_order"},
+    {"source": "fulfillment.pick_items", "target": "fulfillment.items_ready"},
+    {"source": "fulfillment.ship_order", "target": "fulfillment.shipped"},
+    {"source": "fulfillment.shipped", "target": "fulfillment.confirm_delivery"},
+    {"source": "fulfillment.shipped", "target": "payment.capture", "kind": "read"},
+    {"source": "fulfillment.sig_delivery", "target": "fulfillment.confirm_delivery", "kind": "read"},
+    {"source": "fulfillment.stock", "target": "fulfillment.pick_items", "weight": 2},
+    {"source": "fulfillment.waiting", "target": "fulfillment.pick_items"},
+    {"source": "payment.auth_result", "target": "payment.on_approved"},
+    {"source": "payment.auth_result", "target": "payment.on_declined"},
+    {"source": "payment.authorize", "target": "payment.auth_result"},
+    {"source": "payment.authorized", "target": "fulfillment.pick_items", "kind": "read"},
+    {"source": "payment.authorized", "target": "payment.capture"},
+    {"source": "payment.capture", "target": "payment.captured"},
+    {"source": "payment.failed", "target": "fulfillment.pick_items", "kind": "inhibitor"},
+    {"source": "payment.on_approved", "target": "payment.authorized"},
+    {"source": "payment.on_declined", "target": "payment.failed"},
+    {"source": "payment.pending", "target": "payment.authorize"}
+  ],
+  "places": {
+    "fulfillment.delivered": {},
+    "fulfillment.items_ready": {},
+    "fulfillment.shipped": {},
+    "fulfillment.sig_delivery": {},
+    "fulfillment.stock": {"initial": 3},
+    "fulfillment.waiting": {"initial": 1},
+    "payment.auth_result": {},
+    "payment.authorized": {},
+    "payment.captured": {},
+    "payment.failed": {},
+    "payment.pending": {"initial": 1}
+  },
+  "transitions": {
+    "environment.delivery_event": {},
+    "fulfillment.confirm_delivery": {},
+    "fulfillment.pick_items": {"handler": "pick_items"},
+    "fulfillment.ship_order": {"handler": "ship"},
+    "payment.authorize": {"handler": "authorize_card"},
+    "payment.capture": {"handler": "capture_funds"},
+    "payment.on_approved": {"guard": "is_approved"},
+    "payment.on_declined": {"guard": "is_declined"}
+  },
+  "viewState": {
+    "layout": {
+      "environment.delivery_event": [980, 50],
+      "fulfillment.confirm_delivery": [830, 150],
+      "fulfillment.delivered": [980, 150],
+      "fulfillment.items_ready": [380, 150],
+      "fulfillment.pick_items": [230, 150],
+      "fulfillment.ship_order": [530, 150],
+      "fulfillment.shipped": [680, 150],
+      "fulfillment.sig_delivery": [830, 50],
+      "fulfillment.stock": [80, 50],
+      "fulfillment.waiting": [80, 150],
+      "payment.auth_result": [380, 370],
+      "payment.authorize": [230, 370],
+      "payment.authorized": [680, 370],
+      "payment.capture": [830, 370],
+      "payment.captured": [980, 370],
+      "payment.failed": [680, 470],
+      "payment.on_approved": [530, 370],
+      "payment.on_declined": [530, 470],
+      "payment.pending": [80, 370]
+    }
+  }
+}
