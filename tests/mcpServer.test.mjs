@@ -326,6 +326,21 @@ test("MCP petrus_export_json returns JSON and can write it to disk", async () =>
     }, 26);
     assert.ok(!fileResp.result.isError, fileResp.result.content[0].text);
     assert.equal(JSON.parse(fs.readFileSync(filePath, "utf-8")).net, "test-net");
+
+    fs.writeFileSync(filePath, "keep existing content");
+    const existingFileResp = await mcpCall(proc, "tools/call", {
+      name: "petrus_export_json",
+      arguments: { path: filePath },
+    }, 27);
+    assert.ok(existingFileResp.result.isError, "should refuse to overwrite by default");
+    assert.equal(fs.readFileSync(filePath, "utf-8"), "keep existing content");
+
+    const overwriteResp = await mcpCall(proc, "tools/call", {
+      name: "petrus_export_json",
+      arguments: { path: filePath, overwrite: true },
+    }, 28);
+    assert.ok(!overwriteResp.result.isError, overwriteResp.result.content[0].text);
+    assert.equal(JSON.parse(fs.readFileSync(filePath, "utf-8")).net, "test-net");
   } finally {
     proc.kill();
     browser.ws.close();

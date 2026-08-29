@@ -457,10 +457,13 @@ server.tool(
 server.tool(
   "petrus_export_json",
   "Export the current net in the same flat JSON v2 format as the Petrus UI. Returns the JSON unless a path is provided.",
-  { path: z.string().min(1).optional().describe("Optional destination path for the exported .json file") },
-  async ({ path: filePath }) => {
+  {
+    path: z.string().min(1).optional().describe("Optional destination path for the exported .json file"),
+    overwrite: z.boolean().optional().describe("Set true to replace an existing file. Defaults to false."),
+  },
+  async ({ path: filePath, overwrite = false }) => {
     const t0 = performance.now();
-    perfLog('mcp-tool-start', { tool: 'petrus_export_json', path: filePath });
+    perfLog('mcp-tool-start', { tool: 'petrus_export_json', path: filePath, overwrite });
     try {
       const result = await sendBridgeRequest("document.export");
       if (typeof result.content !== "string") throw new Error("Export returned no JSON content.");
@@ -473,7 +476,7 @@ server.tool(
 
       const { writeFileSync } = await import("node:fs");
       const absPath = resolve(filePath);
-      writeFileSync(absPath, result.content, "utf-8");
+      writeFileSync(absPath, result.content, { encoding: "utf-8", flag: overwrite ? "w" : "wx" });
       perfLog('mcp-tool-done', { tool: 'petrus_export_json', totalMs: +(performance.now() - t0).toFixed(1), fileBytes: result.content.length });
       return { content: [{ type: "text", text: `Exported ${absPath}` }] };
     } catch (err) {
