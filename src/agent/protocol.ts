@@ -15,6 +15,7 @@ export type AgentCapability =
   | "control-simulation"
   | "import-traces"
   | "open-file"
+  | "export-file"
   | "subscriptions";
 
 export type SubscriptionChannel = "document" | "canvas" | "selection" | "simulation";
@@ -333,9 +334,15 @@ export interface DocumentOpenResult {
   netName: string;
 }
 
+export interface DocumentExportResult {
+  content: string;
+  suggestedName: string;
+}
+
 export type AgentRequestAction =
   | "agent.handshake"
   | "document.open"
+  | "document.export"
   | "document.inspect"
   | "canvas.inspect"
   | "selection.inspect"
@@ -365,6 +372,7 @@ interface AgentEnvelope {
 
 export type PetrusAgentRequest = AgentEnvelope & (
   | { kind: "request"; requestId: string; action: "agent.handshake"; params: AgentHandshakeRequest }
+  | { kind: "request"; requestId: string; action: "document.export"; params: Record<string, unknown> }
   | { kind: "request"; requestId: string; action: "document.inspect"; params: DocumentInspectRequest }
   | { kind: "request"; requestId: string; action: "canvas.inspect"; params: CanvasInspectRequest }
   | { kind: "request"; requestId: string; action: "selection.inspect"; params: Record<string, unknown> }
@@ -409,6 +417,7 @@ export type PetrusAgentResponse = AgentEnvelope & (
   | { kind: "response"; requestId: string; action: "schema.undo"; ok: true; result: { revision: string } }
   | { kind: "response"; requestId: string; action: "schema.redo"; ok: true; result: { revision: string } }
   | { kind: "response"; requestId: string; action: "document.open"; ok: true; result: DocumentOpenResult }
+  | { kind: "response"; requestId: string; action: "document.export"; ok: true; result: DocumentExportResult }
 );
 
 export type PetrusAgentEvent = AgentEnvelope & (
@@ -553,6 +562,9 @@ function normalizeRequest(input: Record<string, unknown> & AgentEnvelope & { kin
     case "agent.handshake":
       ensureHandshakeRequest(params);
       return { ...input, kind: "request", requestId, action, params: params as unknown as AgentHandshakeRequest };
+    case "document.export":
+      ensureEmptyObject(params, "document.export params must be an object");
+      return { ...input, kind: "request", requestId, action, params };
     case "document.inspect":
       ensureDocumentInspectRequest(params);
       return { ...input, kind: "request", requestId, action, params: params as DocumentInspectRequest };
@@ -673,6 +685,7 @@ function isRequestAction(action: string): action is AgentRequestAction {
   return (
     action === "agent.handshake"
     || action === "document.open"
+    || action === "document.export"
     || action === "document.inspect"
     || action === "canvas.inspect"
     || action === "selection.inspect"
@@ -768,6 +781,10 @@ function ensureResponseResult(action: AgentRequestAction, result: Record<string,
       return;
     case "document.open":
       readString(result.netName, "Document open result netName must be a string");
+      return;
+    case "document.export":
+      readString(result.content, "Document export result content must be a string");
+      readString(result.suggestedName, "Document export result suggestedName must be a string");
       return;
     case "schema.undo":
     case "schema.redo":

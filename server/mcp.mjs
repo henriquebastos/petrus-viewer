@@ -452,7 +452,36 @@ server.tool(
   },
 );
 
-// ── File opening ──────────────────────────────────────────────────
+// ── File export/opening ───────────────────────────────────────────
+
+server.tool(
+  "petrus_export_json",
+  "Export the current net in the same flat JSON v2 format as the Petrus UI. Returns the JSON unless a path is provided.",
+  { path: z.string().min(1).optional().describe("Optional destination path for the exported .json file") },
+  async ({ path: filePath }) => {
+    const t0 = performance.now();
+    perfLog('mcp-tool-start', { tool: 'petrus_export_json', path: filePath });
+    try {
+      const result = await sendBridgeRequest("document.export");
+      if (typeof result.content !== "string") throw new Error("Export returned no JSON content.");
+      JSON.parse(result.content);
+
+      if (!filePath) {
+        perfLog('mcp-tool-done', { tool: 'petrus_export_json', totalMs: +(performance.now() - t0).toFixed(1), fileBytes: result.content.length });
+        return { content: [{ type: "text", text: result.content }] };
+      }
+
+      const { writeFileSync } = await import("node:fs");
+      const absPath = resolve(filePath);
+      writeFileSync(absPath, result.content, "utf-8");
+      perfLog('mcp-tool-done', { tool: 'petrus_export_json', totalMs: +(performance.now() - t0).toFixed(1), fileBytes: result.content.length });
+      return { content: [{ type: "text", text: `Exported ${absPath}` }] };
+    } catch (err) {
+      perfLog('mcp-tool-error', { tool: 'petrus_export_json', ms: +(performance.now() - t0).toFixed(1), error: err.message });
+      return { content: [{ type: "text", text: err.message }], isError: true };
+    }
+  },
+);
 
 server.tool(
   "petrus_open_file",

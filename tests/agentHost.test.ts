@@ -1335,3 +1335,43 @@ test("document.open returns forbidden when openFile is not configured", async ()
     assert.equal(response.error.code, "forbidden");
   }
 });
+
+// ── document.export ─────────────────────────────────────────────
+
+test("document.export returns the serialized net", async () => {
+  const exported = { content: '{"fileVersion":"2"}\n', suggestedName: "test-net.json" };
+  const host = new AgentHost({
+    getStore: createMinimalStore,
+    exportFile: () => exported,
+  });
+
+  const response = await host.handleMessage({
+    protocol: PETRUS_AGENT_PROTOCOL,
+    version: PETRUS_AGENT_VERSION,
+    kind: "request" as const,
+    requestId: "export-1",
+    action: "document.export" as const,
+    params: {},
+  });
+
+  assert.equal(response.ok, true);
+  if (response.ok && response.action === "document.export") {
+    assert.deepEqual(response.result, exported);
+  }
+});
+
+test("document.export returns forbidden when exportFile is not configured", async () => {
+  const host = new AgentHost({ getStore: createMinimalStore });
+
+  const response = await host.handleMessage({
+    protocol: PETRUS_AGENT_PROTOCOL,
+    version: PETRUS_AGENT_VERSION,
+    kind: "request" as const,
+    requestId: "export-2",
+    action: "document.export" as const,
+    params: {},
+  });
+
+  assert.equal(response.ok, false);
+  if (!response.ok) assert.equal(response.error.code, "forbidden");
+});

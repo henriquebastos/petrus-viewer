@@ -68,6 +68,22 @@ test("document.open requests round-trip through JSON", () => {
   assert.deepEqual(parseAgentMessage(JSON.parse(serializeAgentMessage(request))), request);
 });
 
+test("document.export requests and responses round-trip through JSON", () => {
+  const request = createRequest({
+    requestId: "req-export",
+    action: "document.export",
+    params: {},
+  });
+  const response = createSuccessResponse({
+    requestId: "req-export",
+    action: "document.export",
+    result: { content: '{"fileVersion":"2"}\n', suggestedName: "net.json" },
+  });
+
+  assert.deepEqual(parseAgentMessage(JSON.parse(serializeAgentMessage(request))), request);
+  assert.deepEqual(parseAgentMessage(JSON.parse(serializeAgentMessage(response))), response);
+});
+
 test("parseAgentMessage normalizes legacy protocolVersion and action aliases", () => {
   const legacy = {
     protocol: PETRUS_AGENT_PROTOCOL,

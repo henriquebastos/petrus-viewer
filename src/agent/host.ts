@@ -16,6 +16,7 @@ import {
 
   type CanvasSnapshot,
   type DocumentChangedEvent,
+  type DocumentExportResult,
   type DocumentInspectRequest,
   type DocumentOpenRequest,
   type DocumentSnapshot,
@@ -63,6 +64,9 @@ export type MutationExecutor = (operations: MutationOperation[]) => boolean;
 /** Callback to open a file in the editor (parse + load + resolve refs). */
 export type FileOpener = (content: string, filePath?: string) => void | Promise<void>;
 
+/** Callback to serialize the current net in the editor's JSON file format. */
+export type FileExporter = () => DocumentExportResult | Promise<DocumentExportResult>;
+
 export interface AgentHostOptions {
   getStore: () => AgentStoreSnapshot;
   executeMutations?: MutationExecutor;
@@ -71,6 +75,7 @@ export interface AgentHostOptions {
   executeUndo?: () => void;
   executeRedo?: () => void;
   openFile?: FileOpener;
+  exportFile?: FileExporter;
 }
 
 const FOUNDATION_CAPABILITIES: AgentCapability[] = [
@@ -109,6 +114,7 @@ export class AgentHost {
   readonly #executeUndo: (() => void) | null;
   readonly #executeRedo: (() => void) | null;
   readonly #openFile: FileOpener | null;
+  readonly #exportFile: FileExporter | null;
   readonly #sessionId: string;
   #connected = false;
   #revision = 0;
@@ -125,6 +131,7 @@ export class AgentHost {
     this.#executeUndo = options.executeUndo ?? null;
     this.#executeRedo = options.executeRedo ?? null;
     this.#openFile = options.openFile ?? null;
+    this.#exportFile = options.exportFile ?? null;
     this.#sessionId = generateSessionId();
   }
 
@@ -200,6 +207,9 @@ export class AgentHost {
       case "document.open":
         return this.#handleDocumentOpen(requestId, message.params as DocumentOpenRequest);
 
+      case "document.export":
+        return this.#handleDocumentExport(requestId);
+
       case "document.inspect":
         return this.#handleDocumentInspect(requestId, message.params as DocumentInspectRequest);
 
@@ -249,6 +259,7 @@ export class AgentHost {
 
     const capabilities = [...FOUNDATION_CAPABILITIES];
     if (this.#openFile) capabilities.push("open-file");
+    if (this.#exportFile) capabilities.push("export-file");
 
     return createSuccessResponse({
       requestId,
@@ -277,6 +288,28 @@ export class AgentHost {
       });
     } catch (err: unknown) {
       return createErrorResponse(requestId, "document.open", {
+        code: "invalid-payload",
+        message: err instanceof Error ? err.message : String(err),
+      });
+    }
+  }
+
+  async #handleDocumentExport(requestId: string): Promise<PetrusAgentResponse> {
+    if (!this.#exportFile) {
+      return createErrorResponse(requestId, "document.export", {
+        code: "forbidden",
+        message: "File export is not available",
+      });
+    }
+    try {
+      const result = await this.#exportFile();
+      return createSuccessResponse({
+        requestId,
+        action: "document.export" as const,
+        result,
+      });
+    } catch (err: unknown) {
+      return createErrorResponse(requestId, "document.export", {
         code: "invalid-payload",
         message: err instanceof Error ? err.message : String(err),
       });

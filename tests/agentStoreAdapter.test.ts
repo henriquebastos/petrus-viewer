@@ -181,6 +181,22 @@ describe("createAgentAdapter", () => {
       assert.equal(calls.loadRuntimeState.length, 1);
     });
   });
+
+  describe("exportFile", () => {
+    it("serializes the current net in the UI file format", async () => {
+      const result = await adapter.exportFile!();
+
+      assert.equal(result.suggestedName, "test-net.json");
+      assert.deepEqual(JSON.parse(result.content), {
+        fileVersion: "2",
+        net: "test-net",
+        arcs: [],
+        places: {},
+        transitions: {},
+        viewState: { layout: {}, arcWaypoints: {}, annotations: {} },
+      });
+    });
+  });
 });
 
 describe("createAgentAdapter openFile", () => {

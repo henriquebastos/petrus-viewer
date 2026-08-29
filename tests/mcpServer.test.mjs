@@ -86,6 +86,11 @@ function connectMockBrowser(port) {
             mode: "edit", revision: "rev-1", isTerminal: false,
             state: { net: "test", states: [{ fired: null, marking: { p1: 1, p2: 0 }, context: {} }, { fired: "t1", marking: { p1: 0, p2: 1 }, context: {} }], current: 1 },
           };
+        } else if (msg.action === "document.export") {
+          result = {
+            content: '{\n  "fileVersion": "2",\n  "net": "test-net",\n  "arcs": [],\n  "places": {},\n  "transitions": {}\n}\n',
+            suggestedName: "test-net.json",
+          };
         } else {
           result = { snapshot: { mode: "edit", revision: "rev-1", netSchema: { name: "test-net" }, selection: { nodeIds: [], edge: null, focusedSubnet: "" } } };
         }
@@ -281,6 +286,51 @@ test("MCP server calls document.inspect through bridge", async () => {
     proc.kill();
     browser.ws.close();
     await new Promise((r) => httpServer.close(r));
+  }
+});
+
+test("MCP petrus_export_json returns JSON and can write it to disk", async () => {
+  const fs = await import("node:fs");
+  const path = await import("node:path");
+  const os = await import("node:os");
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "petrus-mcp-export-test-"));
+  const filePath = path.join(dir, "exported.json");
+
+  const httpServer = http.createServer();
+  attachBridgeRelay(httpServer);
+  await new Promise((r) => httpServer.listen(0, "localhost", r));
+  const port = httpServer.address().port;
+  const browser = await connectMockBrowser(port);
+  const proc = spawn(process.execPath, ["server/mcp.mjs"], {
+    stdio: ["pipe", "pipe", "pipe"],
+    env: { ...process.env, PETRUS_AGENT_URL: `ws://localhost:${port}/ws/agent` },
+  });
+
+  try {
+    await mcpCall(proc, "initialize", {
+      protocolVersion: "2024-11-05", capabilities: {},
+      clientInfo: { name: "test", version: "1.0" },
+    }, 1);
+    proc.stdin.write(JSON.stringify({ jsonrpc: "2.0", method: "notifications/initialized" }) + "\n");
+    await new Promise((r) => setTimeout(r, 500));
+
+    const contentResp = await mcpCall(proc, "tools/call", {
+      name: "petrus_export_json",
+      arguments: {},
+    }, 25);
+    assert.equal(JSON.parse(contentResp.result.content[0].text).net, "test-net");
+
+    const fileResp = await mcpCall(proc, "tools/call", {
+      name: "petrus_export_json",
+      arguments: { path: filePath },
+    }, 26);
+    assert.ok(!fileResp.result.isError, fileResp.result.content[0].text);
+    assert.equal(JSON.parse(fs.readFileSync(filePath, "utf-8")).net, "test-net");
+  } finally {
+    proc.kill();
+    browser.ws.close();
+    await new Promise((r) => httpServer.close(r));
+    fs.rmSync(dir, { recursive: true });
   }
 });
 
