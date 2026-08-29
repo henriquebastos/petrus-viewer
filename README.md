@@ -38,7 +38,7 @@ workflow engine for Python that shares the same schema.
 ## MCP server
 
 `server/mcp.mjs` exposes Petrus tools (inspect, mutate, simulate, trace, screenshot,
-open file) over stdio and auto-starts Petrus if the bridge is not already up.
+open file, and export JSON) over stdio and auto-starts Petrus if the bridge is not already up.
 On startup it will:
 
 - try `ws://localhost:5173/ws/agent`

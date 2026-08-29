@@ -101,6 +101,31 @@ test("AgentHost produces a agent.ready event on connect", () => {
   assert.ok(Array.isArray(payload.capabilities));
 });
 
+test("agent.ready and handshake advertise the same configured capabilities", () => {
+  const host = new AgentHost({
+    getStore: createMinimalStore,
+    openFile: () => {},
+    exportFile: () => ({ content: "{}", suggestedName: "net.json" }),
+  });
+  const readyEvent = host.connect()[0];
+  const handshake = sync(host.handleMessage({
+    protocol: PETRUS_AGENT_PROTOCOL,
+    version: PETRUS_AGENT_VERSION,
+    kind: "request" as const,
+    requestId: "req-capabilities",
+    action: "agent.handshake" as const,
+    params: { clientRole: "sidecar" as const, supportedVersions: [PETRUS_AGENT_VERSION] },
+  }));
+
+  assert.equal(readyEvent.event, "agent.ready");
+  assert.equal(handshake.ok, true);
+  if (readyEvent.event === "agent.ready" && handshake.ok && handshake.action === "agent.handshake") {
+    assert.deepEqual(readyEvent.payload.capabilities, handshake.result.capabilities);
+    assert.ok(readyEvent.payload.capabilities.includes("open-file"));
+    assert.ok(readyEvent.payload.capabilities.includes("export-file"));
+  }
+});
+
 test("document.inspect returns minimal snapshot with mode and selection", () => {
   const host = new AgentHost({ getStore: createMinimalStore });
   const response = sync(host.handleMessage({
@@ -1334,4 +1359,44 @@ test("document.open returns forbidden when openFile is not configured", async ()
   if (!response.ok) {
     assert.equal(response.error.code, "forbidden");
   }
+});
+
+// ── document.export ─────────────────────────────────────────────
+
+test("document.export returns the serialized net", async () => {
+  const exported = { content: '{"fileVersion":"2"}\n', suggestedName: "test-net.json" };
+  const host = new AgentHost({
+    getStore: createMinimalStore,
+    exportFile: () => exported,
+  });
+
+  const response = await host.handleMessage({
+    protocol: PETRUS_AGENT_PROTOCOL,
+    version: PETRUS_AGENT_VERSION,
+    kind: "request" as const,
+    requestId: "export-1",
+    action: "document.export" as const,
+    params: {},
+  });
+
+  assert.equal(response.ok, true);
+  if (response.ok && response.action === "document.export") {
+    assert.deepEqual(response.result, exported);
+  }
+});
+
+test("document.export returns forbidden when exportFile is not configured", async () => {
+  const host = new AgentHost({ getStore: createMinimalStore });
+
+  const response = await host.handleMessage({
+    protocol: PETRUS_AGENT_PROTOCOL,
+    version: PETRUS_AGENT_VERSION,
+    kind: "request" as const,
+    requestId: "export-2",
+    action: "document.export" as const,
+    params: {},
+  });
+
+  assert.equal(response.ok, false);
+  if (!response.ok) assert.equal(response.error.code, "forbidden");
 });

@@ -14,6 +14,7 @@ import type { NetStore } from "../store/shared";
 import type {
   AgentHostOptions,
   AgentStoreSnapshot,
+  FileExporter,
   FileOpener,
   MutationExecutor,
   SimulationExecutor,
@@ -23,7 +24,8 @@ import type { AgentMode } from "./protocol";
 import { executeMutationBatch, type MutationStoreActions } from "./mutationExecutor";
 import type { RuntimeState } from "../types";
 import { normalizeRuntimeState } from "../utils/temporalState";
-import { parseNetFile, resolveNetFileRefs } from "../utils/fileIO";
+import { parseNetFile, resolveNetFileRefs, serializeNetFile } from "../utils/fileIO";
+import { snapshotToFile } from "../store/app/session";
 
 /**
  * Create AgentHostOptions from a Zustand store API.
@@ -131,6 +133,15 @@ export function createAgentAdapter(storeApi: StoreApi<NetStore>): AgentHostOptio
     storeApi.getState().loadFile(resolved, null, refViewStates);
   };
 
+  const exportFile: FileExporter = () => {
+    const file = snapshotToFile(storeApi.getState());
+    if (!file) throw new Error("No net is loaded");
+    return {
+      content: serializeNetFile(file),
+      suggestedName: `${file.netSchema.name}.json`,
+    };
+  };
+
   return {
     getStore,
     executeMutations,
@@ -139,5 +150,6 @@ export function createAgentAdapter(storeApi: StoreApi<NetStore>): AgentHostOptio
     executeUndo,
     executeRedo,
     openFile,
+    exportFile,
   };
 }

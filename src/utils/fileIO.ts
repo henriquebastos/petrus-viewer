@@ -29,13 +29,18 @@ export function parseNetFile(raw: string): NetFile {
   };
 }
 
+/** Serialize a NetFile in the v2 flat format used for saving and exporting. */
+export function serializeNetFile(data: NetFile): string {
+  const flatNet = buildFlatNet(data);
+  return compactJson(flatNet, 0, FLAT_NET_KEY_ORDER) + "\n";
+}
+
 /** Write a NetFile to a file handle in v2 flat format. */
 export async function writeToHandle(
   handle: FileSystemFileHandle,
   data: NetFile,
 ): Promise<void> {
-  const flatNet = buildFlatNet(data);
-  const content = compactJson(flatNet, 0, FLAT_NET_KEY_ORDER) + "\n";
+  const content = serializeNetFile(data);
   const writable = await handle.createWritable();
   await writable.write(content);
   await writable.close();
