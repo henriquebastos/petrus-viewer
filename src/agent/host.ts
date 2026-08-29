@@ -139,6 +139,13 @@ export class AgentHost {
     return `rev-${++this.#revision}`;
   }
 
+  #capabilities(): AgentCapability[] {
+    const capabilities = [...FOUNDATION_CAPABILITIES];
+    if (this.#openFile) capabilities.push("open-file");
+    if (this.#exportFile) capabilities.push("export-file");
+    return capabilities;
+  }
+
   get sessionId(): string {
     return this.#sessionId;
   }
@@ -160,7 +167,7 @@ export class AgentHost {
         payload: {
           sessionId: this.#sessionId,
           mode: store.mode,
-          capabilities: [...FOUNDATION_CAPABILITIES],
+          capabilities: this.#capabilities(),
         },
       }),
     ];
@@ -257,17 +264,13 @@ export class AgentHost {
   #handleHandshake(requestId: string): PetrusAgentResponse {
     const store = this.#getStore();
 
-    const capabilities = [...FOUNDATION_CAPABILITIES];
-    if (this.#openFile) capabilities.push("open-file");
-    if (this.#exportFile) capabilities.push("export-file");
-
     return createSuccessResponse({
       requestId,
       action: "agent.handshake" as const,
       result: {
         sessionId: this.#sessionId,
         mode: store.mode,
-        capabilities,
+        capabilities: this.#capabilities(),
       },
     });
   }
